@@ -13,9 +13,15 @@ public class CustomerManagement {
             System.out.println("3. Back to Main Menu");
 
             System.out.print("Enter choice: ");
-            int choice = sc.nextInt();
-            sc.nextLine();
 
+int choice;
+
+try {
+    choice = InputValidator.readInt(sc);
+} catch (InvalidInputException e) {
+    System.out.println(e.getMessage());
+    continue;
+}
             switch (choice) {
 
                 case 1:
@@ -25,12 +31,14 @@ public class CustomerManagement {
                 case 2:
                     Customer customer = CustomerLogin.login(sc);
 
+                    
                     if (customer != null) {
-                        System.out.println("Welcome, "
-                                + customer.getFullName() + "!");
-                        System.out.println("Customer ID: "
-                                + customer.getCustomerId());
-                    }
+    User user = customer;
+    user.showWelcome();
+
+    System.out.println("Customer ID: "
+            + customer.getCustomerId());
+}
                     break;
 
                 case 3:

@@ -3,6 +3,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.SQLIntegrityConstraintViolationException;
 
 public class AdminManagement {
 
@@ -84,9 +85,11 @@ public static void addAdmin(Scanner sc) {
             System.out.println("Administrator added successfully!");
         }
 
-    } catch (SQLException e) {
-        System.out.println("Unable to add admin: " + e.getMessage());
-    }
+    }  catch (SQLIntegrityConstraintViolationException e) {
+    System.out.println("Username already exists!");
+} catch (SQLException e) {
+    System.out.println("Unable to add admin: " + e.getMessage());
+}
 }
 
 public static void changeAdminStatus(Scanner sc, int currentAdminId) {
@@ -98,12 +101,15 @@ public static void changeAdminStatus(Scanner sc, int currentAdminId) {
     int adminId;
 
     try {
-        adminId = Integer.parseInt(sc.nextLine());
-    } catch (NumberFormatException e) {
-        System.out.println("Please enter a valid Admin ID.");
-        return;
-    }
-
+    adminId = InputValidator.readInt(sc);
+} catch (InvalidInputException e) {
+    System.out.println(e.getMessage());
+    return;
+}
+if (adminId <= 0) {
+    System.out.println("Admin ID must be positive.");
+    return;
+}
     if (adminId == currentAdminId) {
         System.out.println("You cannot deactivate or change your own account status.");
         return;
@@ -155,12 +161,13 @@ public static void showMenu(Scanner sc, Admin currentAdmin) {
         System.out.println("4. Back to Main Menu");
         System.out.print("Enter your choice: ");
 
-        try {
-            choice = Integer.parseInt(sc.nextLine());
-        } catch (NumberFormatException e) {
-            System.out.println("Please enter a valid number.");
-            choice = 0;
-        }
+       try {
+    choice = InputValidator.readInt(sc);
+} catch (InvalidInputException e) {
+    System.out.println(e.getMessage());
+    choice = 0;
+    continue;
+}
 
         switch (choice) {
             case 1:

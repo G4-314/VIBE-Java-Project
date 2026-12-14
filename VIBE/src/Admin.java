@@ -1,25 +1,22 @@
+public class Admin extends User {
 
-public class Admin {
-
-    private int adminId;
     private String username;
-    private String fullName;
 
     public Admin(int adminId, String username, String fullName) {
-        this.adminId = adminId;
+        super(adminId, fullName);
         this.username = username;
-        this.fullName = fullName;
     }
 
     public int getAdminId() {
-        return adminId;
+        return getUserId();
     }
 
     public String getUsername() {
         return username;
     }
 
-    public String getFullName() {
-        return fullName;
+    @Override
+    public String getRole() {
+        return "Admin";
     }
 }

@@ -1,26 +1,18 @@
+public class Customer extends User {
 
-public class Customer {
-
-    private int customerId;
-    private String fullName;
     private String email;
     private String phone;
 
     public Customer(int customerId, String fullName,
                     String email, String phone) {
 
-        this.customerId = customerId;
-        this.fullName = fullName;
+        super(customerId, fullName);
         this.email = email;
         this.phone = phone;
     }
 
     public int getCustomerId() {
-        return customerId;
-    }
-
-    public String getFullName() {
-        return fullName;
+        return getUserId();
     }
 
     public String getEmail() {
@@ -29,5 +21,10 @@ public class Customer {
 
     public String getPhone() {
         return phone;
+    }
+
+    @Override
+    public String getRole() {
+        return "Customer";
     }
 }

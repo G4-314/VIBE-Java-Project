@@ -1,6 +1,8 @@
 import java.util.Scanner;
-
+import java.sql.Connection;
+import java.sql.SQLException;
 public class App {
+   
     public static void main(String[] args) {
 
     Scanner sc = new Scanner(System.in);
@@ -11,6 +13,13 @@ public class App {
 
     System.out.print("Enter MySQL password: ");
     DBConnection.setPassword(sc.nextLine());
+    try (Connection con = DBConnection.getConnection()) {
+    System.out.println("Database connected successfully!");
+} catch (SQLException e) {
+    System.out.println("Database connection failed!");
+    sc.close();
+    return;
+}
 
     do {
         System.out.println("\n========== VIBE EVENT BOOKING SYSTEM ==========");
@@ -24,25 +33,21 @@ public class App {
         System.out.print("Enter your choice: ");
 
         try {
-            choice = Integer.parseInt(sc.nextLine());
-        } catch (NumberFormatException e) {
-            choice = 0;
-        }
-
+    choice = InputValidator.readInt(sc);
+} catch (InvalidInputException e) {
+    System.out.println(e.getMessage());
+    choice = 0;
+    continue;
+}
         switch (choice) {
 
             case 1:
-                System.out.print("Enter admin username: ");
-                String username = sc.nextLine();
-
-                System.out.print("Enter admin password: ");
-                String password = sc.nextLine();
-
-                Admin admin = AdminLogin.login(username, password);
+                Admin admin = authenticateAdmin(sc);
 
                 if (admin != null) {
                     System.out.println("Login successful!");
-                    System.out.println("Welcome, " + admin.getFullName());
+                   User user = admin;
+                   user.showWelcome();
                     AdminManagement.showMenu(sc, admin);
                 } else {
                     System.out.println("Login failed or database unavailable.");
@@ -74,8 +79,12 @@ public class App {
                     switch (eventChoice) {
 
                         case 1:
-                            event.addEvent();
-                            break;
+    if (authenticateAdmin(sc) != null) {
+        event.addEvent();
+    } else {
+        System.out.println("Access denied. Admin login required.");
+    }
+    break;
 
                         case 2:
                             event.viewEvents();
@@ -86,8 +95,12 @@ public class App {
                             break;
 
                         case 4:
-                            event.deleteEvent();
-                            break;
+    if (authenticateAdmin(sc) != null) {
+        event.deleteEvent();
+    } else {
+        System.out.println("Access denied. Admin login required.");
+    }
+    break;
 
                         case 5:
                             System.out.println("Returning to main menu...");
@@ -109,7 +122,12 @@ public class App {
                 break;
 
             case 6:
-                int reportChoice;
+    if (authenticateAdmin(sc) == null) {
+        System.out.println("Access denied. Admin login required.");
+        break;
+    }
+
+    int reportChoice;
 
                 do {
                     System.out.println("\n========== REPORTS ==========");
@@ -162,7 +180,16 @@ public class App {
 
     sc.close();
 }
+private static Admin authenticateAdmin(Scanner sc) {
 
+    System.out.print("Enter admin username: ");
+    String username = sc.nextLine();
+
+    System.out.print("Enter admin password: ");
+    String password = sc.nextLine();
+
+    return AdminLogin.login(username, password);
+}
     
 
 }

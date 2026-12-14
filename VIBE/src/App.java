@@ -21,6 +21,7 @@ public class App {
         System.out.println("5. Payment Management");
         System.out.println("6. Reports");
         System.out.println("7. Exit");
+        System.out.println("8. File Management");
         System.out.print("Enter your choice: ");
 
         try {
@@ -152,6 +153,10 @@ public class App {
 
             case 7:
                 System.out.println("Thank you for using VIBE!");
+                break;
+
+            case 8:
+                FileManagementMenu.showAuthenticatedMenu(sc);
                 break;
 
             default:

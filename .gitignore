@@ -11,3 +11,7 @@
 # Temporary files
 *.log
 *.tmp
+
+# Generated exports and tickets may contain customer data
+/VIBE/data/exports/
+/VIBE/data/tickets/

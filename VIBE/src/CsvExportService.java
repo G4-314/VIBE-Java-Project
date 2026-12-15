@@ -30,15 +30,14 @@ public class CsvExportService {
                     + "FROM events ORDER BY event_id";
 
     private static final String BOOKINGS_QUERY =
-            "SELECT b.booking_reference, b.event_id, "
-                    + "(SELECT GROUP_CONCAT("
-                    + "CONCAT(s.row_label, s.seat_number) "
-                    + "ORDER BY s.row_label, s.seat_number SEPARATOR ';') "
-                    + "FROM booking_seats bs "
-                    + "JOIN seats s ON s.seat_id = bs.seat_id "
-                    + "WHERE bs.booking_id = b.booking_id) AS booked_seats, "
-                    + "b.total_amount, b.booking_status "
-                    + "FROM bookings b ORDER BY b.booking_id";
+            "SELECT b.booking_id, b.booking_reference, b.event_id, "
+                    + "b.total_amount, b.booking_status, s.seat_id, "
+                    + "s.row_label, s.seat_number "
+                    + "FROM bookings b "
+                    + "LEFT JOIN booking_seats bs "
+                    + "ON bs.booking_id = b.booking_id "
+                    + "LEFT JOIN seats s ON s.seat_id = bs.seat_id "
+                    + "ORDER BY b.booking_id, s.row_label, s.seat_number";
 
     public Path exportEvents() throws SQLException, IOException {
         GenericRecordManager<List<String>> records =
@@ -76,13 +75,29 @@ public class CsvExportService {
              PreparedStatement statement =
                      connection.prepareStatement(BOOKINGS_QUERY);
              ResultSet results = statement.executeQuery()) {
+            BookingCsvRow currentBooking = null;
             while (results.next()) {
-                records.addRecord(Arrays.asList(
-                        results.getString("booking_reference"),
-                        results.getString("event_id"),
-                        results.getString("booked_seats"),
-                        results.getString("total_amount"),
-                        results.getString("booking_status")));
+                int bookingId = results.getInt("booking_id");
+                if (currentBooking == null
+                        || currentBooking.bookingId != bookingId) {
+                    if (currentBooking != null) {
+                        records.addRecord(currentBooking.toFields());
+                    }
+                    currentBooking = new BookingCsvRow(
+                            bookingId,
+                            results.getString("booking_reference"),
+                            results.getString("event_id"),
+                            results.getString("total_amount"),
+                            results.getString("booking_status"));
+                }
+
+                if (results.getObject("seat_id") != null) {
+                    currentBooking.addSeat(results.getString("row_label")
+                            + results.getInt("seat_number"));
+                }
+            }
+            if (currentBooking != null) {
+                records.addRecord(currentBooking.toFields());
             }
         }
 
@@ -90,6 +105,40 @@ public class CsvExportService {
         writeCsv(outputPath, BOOKING_HEADERS,
                 records.mapRecords(CsvExportService::formatCsvRow));
         return outputPath;
+    }
+
+    static final class BookingCsvRow {
+        final int bookingId;
+        private final String bookingReference;
+        private final String eventId;
+        private final String totalAmount;
+        private final String bookingStatus;
+        private final StringBuilder bookedSeats = new StringBuilder();
+
+        BookingCsvRow(int bookingId, String bookingReference, String eventId,
+                      String totalAmount, String bookingStatus) {
+            this.bookingId = bookingId;
+            this.bookingReference = bookingReference;
+            this.eventId = eventId;
+            this.totalAmount = totalAmount;
+            this.bookingStatus = bookingStatus;
+        }
+
+        void addSeat(String seat) {
+            if (bookedSeats.length() > 0) {
+                bookedSeats.append(';');
+            }
+            bookedSeats.append(seat);
+        }
+
+        List<String> toFields() {
+            return Arrays.asList(
+                    bookingReference,
+                    eventId,
+                    bookedSeats.length() == 0 ? null : bookedSeats.toString(),
+                    totalAmount,
+                    bookingStatus);
+        }
     }
 
     static String formatCsvRow(List<String> values) {

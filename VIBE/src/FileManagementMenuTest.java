@@ -1,10 +1,14 @@
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.PipedInputStream;
+import java.io.PipedOutputStream;
 import java.io.PrintStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.sql.SQLException;
+import java.nio.charset.StandardCharsets;
 import java.util.Scanner;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public class FileManagementMenuTest {
@@ -16,14 +20,18 @@ public class FileManagementMenuTest {
         try {
             runTest("Menu navigation returns to caller", failures,
                     () -> testNavigation());
+            runTest("Authentication menu displays before waiting for input",
+                    failures, () -> testAuthenticationPromptIsImmediate());
+            runTest("File menu displays before waiting for menu choice",
+                    failures, () -> testOperationsPromptIsImmediate());
             runTest("Invalid menu choices are handled", failures,
                     () -> testInvalidInputs());
             runTest("Admin-only operations are restricted for customers",
                     failures, () -> testCustomerRestrictions());
+            runTest("Customers can access only their own tickets", failures,
+                    () -> testTicketOwnership());
             runTest("Authenticated admin can export and import", failures,
                     () -> testAdminOperations(root));
-            runTest("Customer booking ownership is enforced", failures,
-                    () -> testBookingOwnership());
             runTest("Booking status is checked before ticket access",
                     failures, () -> testCurrentStatus());
             runTest("Invalid paths and references are reported", failures,
@@ -51,6 +59,68 @@ public class FileManagementMenuTest {
                 "Menu did not return to its caller.");
     }
 
+    private static void testAuthenticationPromptIsImmediate()
+            throws Exception {
+        PipedInputStream input = new PipedInputStream();
+        PipedOutputStream userInput = new PipedOutputStream(input);
+        PromptOutputStream promptOutput = new PromptOutputStream(
+                "Enter choice: ");
+        PrintStream output = new PrintStream(promptOutput, true,
+                StandardCharsets.UTF_8);
+        Scanner scanner = new Scanner(input, StandardCharsets.UTF_8);
+
+        Thread menuThread = new Thread(() ->
+                FileManagementMenu.showAuthenticatedMenu(scanner, output));
+        menuThread.start();
+
+        boolean promptDisplayed = promptOutput.awaitPrompt();
+        userInput.write("3\n".getBytes(StandardCharsets.UTF_8));
+        userInput.flush();
+        userInput.close();
+        menuThread.join(TimeUnit.SECONDS.toMillis(2));
+
+        assertTrue(promptDisplayed,
+                "Authentication prompt was not displayed before input was read.");
+        assertTrue(!menuThread.isAlive(),
+                "Authentication menu did not return after selecting Back.");
+        assertContains(promptOutput.output(),
+                "===== FILE MANAGEMENT ACCESS =====",
+                "Authentication menu heading was not rendered.");
+        scanner.close();
+        output.close();
+    }
+
+    private static void testOperationsPromptIsImmediate() throws Exception {
+        PipedInputStream input = new PipedInputStream();
+        PipedOutputStream userInput = new PipedOutputStream(input);
+        PromptOutputStream promptOutput = new PromptOutputStream(
+                "Enter choice: ");
+        PrintStream output = new PrintStream(promptOutput, true,
+                StandardCharsets.UTF_8);
+        Scanner scanner = new Scanner(input, StandardCharsets.UTF_8);
+        FileManagementMenu menu = new FileManagementMenu(
+                scanner, output, true, null, new FakeActions(),
+                reference -> null);
+
+        Thread menuThread = new Thread(menu::run);
+        menuThread.start();
+
+        boolean promptDisplayed = promptOutput.awaitPrompt();
+        userInput.write("6\n".getBytes(StandardCharsets.UTF_8));
+        userInput.flush();
+        userInput.close();
+        menuThread.join(TimeUnit.SECONDS.toMillis(2));
+
+        assertTrue(promptDisplayed,
+                "File menu prompt was not displayed before input was read.");
+        assertTrue(!menuThread.isAlive(),
+                "File menu did not return after selecting Back.");
+        assertContains(promptOutput.output(), "1. Export Events to CSV",
+                "File menu options were not rendered.");
+        scanner.close();
+        output.close();
+    }
+
     private static void testInvalidInputs() {
         Harness harness = menu("bad\n9\n6\n", true, null,
                 new FileManagementMenu.BookingRecord(7, "CONFIRMED"));
@@ -74,6 +144,18 @@ public class FileManagementMenuTest {
         assertEquals(3,
                 countOccurrences(harness.output(), "Access denied"),
                 "Customer was not clearly denied admin-only operations.");
+        assertNotContains(harness.output(), "1. Export Events to CSV",
+                "Customer menu displayed event export.");
+        assertNotContains(harness.output(), "2. Export Bookings to CSV",
+                "Customer menu displayed booking export.");
+        assertNotContains(harness.output(), "3. Import Events from CSV",
+                "Customer menu displayed event import.");
+        assertContains(harness.output(), "4. Generate Booking Ticket",
+                "Customer menu did not display ticket generation.");
+        assertContains(harness.output(), "5. View Generated Ticket",
+                "Customer menu did not display ticket viewing.");
+        assertContains(harness.output(), "6. Back to Main Menu",
+                "Customer menu did not display the back option.");
     }
 
     private static void testAdminOperations(Path root) {
@@ -92,31 +174,70 @@ public class FileManagementMenuTest {
                 "Import success was not reported.");
     }
 
-    private static void testBookingOwnership() {
-        Harness harness = menu("4\nVIBE-OWNED1\n6\n", false, 7,
+    private static void testTicketOwnership() {
+        Harness generateOther = menu("4\nVIBE-OWNED1\n6\n", false, 7,
                 new FileManagementMenu.BookingRecord(8, "CONFIRMED"));
-        harness.menu.run();
+        generateOther.menu.run();
 
-        assertEquals(0, harness.actions.generateTicketCalls.get(),
+        assertEquals(0, generateOther.actions.generateTicketCalls.get(),
                 "A customer generated a ticket for another customer's booking.");
-        assertContains(harness.output(), "does not belong to you",
-                "Ownership denial was not reported.");
+        assertContains(generateOther.output(), "does not belong to you",
+                "Ticket-generation ownership denial was not reported.");
+
+        Harness viewOther = menu("5\nVIBE-OWNED1\n6\n", false, 7,
+                new FileManagementMenu.BookingRecord(8, "CONFIRMED"));
+        viewOther.menu.run();
+
+        assertEquals(0, viewOther.actions.ticketExistsCalls.get(),
+                "A customer accessed another customer's ticket file.");
+        assertEquals(0, viewOther.actions.readTicketCalls.get(),
+                "A customer read another customer's ticket.");
+        assertContains(viewOther.output(), "does not belong to you",
+                "Ticket-view ownership denial was not reported.");
+
+        Harness ownTickets = menu("4\nVIBE-OWNED1\n5\nVIBE-OWNED1\n6\n",
+                false, 7,
+                new FileManagementMenu.BookingRecord(7, "CONFIRMED"));
+        ownTickets.menu.run();
+
+        assertEquals(1, ownTickets.actions.generateTicketCalls.get(),
+                "A customer could not generate their own ticket.");
+        assertEquals(1, ownTickets.actions.ticketExistsCalls.get(),
+                "A customer could not check for their own ticket.");
+        assertEquals(1, ownTickets.actions.readTicketCalls.get(),
+                "A customer could not read their own ticket.");
     }
 
     private static void testCurrentStatus() {
-        Harness pending = menu("5\nVIBE-PENDING1\n6\n", false, 7,
+        Harness pendingGenerate = menu("4\nVIBE-PENDING1\n6\n", false, 7,
                 new FileManagementMenu.BookingRecord(7, "PENDING"));
-        pending.menu.run();
-        assertEquals(0, pending.actions.ticketExistsCalls.get(),
-                "Ticket file was accessed before current status validation.");
-        assertContains(pending.output(), "pending",
-                "Pending booking was not explained.");
+        pendingGenerate.menu.run();
+        assertEquals(0, pendingGenerate.actions.generateTicketCalls.get(),
+                "A pending booking generated a ticket.");
+        assertContains(pendingGenerate.output(), "pending",
+                "Pending booking generation was not explained.");
 
-        Harness cancelled = menu("4\nVIBE-CANCEL1\n6\n", false, 7,
+        Harness pendingView = menu("5\nVIBE-PENDING1\n6\n", false, 7,
+                new FileManagementMenu.BookingRecord(7, "PENDING"));
+        pendingView.menu.run();
+        assertEquals(0, pendingView.actions.ticketExistsCalls.get(),
+                "A pending booking exposed a ticket file.");
+        assertEquals(0, pendingView.actions.readTicketCalls.get(),
+                "A pending booking exposed ticket contents.");
+
+        Harness cancelledGenerate = menu("4\nVIBE-CANCEL1\n6\n", false, 7,
                 new FileManagementMenu.BookingRecord(7, "CANCELLED"));
-        cancelled.menu.run();
-        assertEquals(0, cancelled.actions.generateTicketCalls.get(),
+        cancelledGenerate.menu.run();
+        assertEquals(0, cancelledGenerate.actions.generateTicketCalls.get(),
                 "A cancelled booking generated a ticket.");
+
+        Harness cancelledView = menu("5\nVIBE-CANCEL1\n6\n", false, 7,
+                new FileManagementMenu.BookingRecord(7, "CANCELLED"));
+        cancelledView.menu.run();
+        assertEquals(0, cancelledView.actions.ticketExistsCalls.get(),
+                "A cancelled booking exposed a ticket file.");
+        assertEquals(0, cancelledView.actions.readTicketCalls.get(),
+                "A cancelled booking exposed ticket contents.");
     }
 
     private static void testInvalidPathAndReference() {
@@ -169,6 +290,19 @@ public class FileManagementMenuTest {
         }
     }
 
+    private static void assertNotContains(String text, String unexpected,
+                                          String message) {
+        if (text.contains(unexpected)) {
+            throw new AssertionError(message + " Unexpected: " + unexpected);
+        }
+    }
+
+    private static void assertTrue(boolean condition, String message) {
+        if (!condition) {
+            throw new AssertionError(message);
+        }
+    }
+
     private static void assertEquals(Object expected, Object actual,
                                      String message) {
         if (!expected.equals(actual)) {
@@ -215,6 +349,42 @@ public class FileManagementMenuTest {
         }
     }
 
+    private static final class PromptOutputStream
+            extends ByteArrayOutputStream {
+        private final String prompt;
+        private final CountDownLatch promptWritten = new CountDownLatch(1);
+
+        PromptOutputStream(String prompt) {
+            this.prompt = prompt;
+        }
+
+        @Override
+        public synchronized void write(int value) {
+            super.write(value);
+            checkPrompt();
+        }
+
+        @Override
+        public synchronized void write(byte[] buffer, int offset, int length) {
+            super.write(buffer, offset, length);
+            checkPrompt();
+        }
+
+        boolean awaitPrompt() throws InterruptedException {
+            return promptWritten.await(2, TimeUnit.SECONDS);
+        }
+
+        synchronized String output() {
+            return toString(StandardCharsets.UTF_8);
+        }
+
+        private void checkPrompt() {
+            if (toString(StandardCharsets.UTF_8).contains(prompt)) {
+                promptWritten.countDown();
+            }
+        }
+    }
+
     private static final class FakeActions
             implements FileManagementMenu.MenuActions {
         final AtomicInteger exportEventsCalls = new AtomicInteger();
@@ -222,6 +392,7 @@ public class FileManagementMenuTest {
         final AtomicInteger importEventsCalls = new AtomicInteger();
         final AtomicInteger generateTicketCalls = new AtomicInteger();
         final AtomicInteger ticketExistsCalls = new AtomicInteger();
+        final AtomicInteger readTicketCalls = new AtomicInteger();
 
         @Override
         public Path exportEvents() {
@@ -255,6 +426,7 @@ public class FileManagementMenuTest {
 
         @Override
         public String readTicket(Path path) {
+            readTicketCalls.incrementAndGet();
             return "test ticket";
         }
     }

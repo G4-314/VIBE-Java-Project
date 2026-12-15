@@ -30,12 +30,21 @@ public class FileManagementMenu {
     }
 
     public static void showAuthenticatedMenu(Scanner scanner) {
-        while (scanner.hasNextLine()) {
-            System.out.println("\n===== FILE MANAGEMENT ACCESS =====");
-            System.out.println("1. Administrator Login");
-            System.out.println("2. Customer Login");
-            System.out.println("3. Back to Main Menu");
-            System.out.print("Enter choice: ");
+        showAuthenticatedMenu(scanner, System.out);
+    }
+
+    static void showAuthenticatedMenu(Scanner scanner, PrintStream output) {
+        while (true) {
+            output.println("\n===== FILE MANAGEMENT ACCESS =====");
+            output.println("1. Administrator Login");
+            output.println("2. Customer Login");
+            output.println("3. Back to Main Menu");
+            output.print("Enter choice: ");
+            output.flush();
+
+            if (!scanner.hasNextLine()) {
+                return;
+            }
 
             String choice = scanner.nextLine().trim();
             if ("1".equals(choice)) {
@@ -85,8 +94,12 @@ public class FileManagementMenu {
     }
 
     void run() {
-        while (scanner.hasNextLine()) {
+        while (true) {
             printMenu();
+            output.flush();
+            if (!scanner.hasNextLine()) {
+                return;
+            }
             String choice = scanner.nextLine().trim();
 
             if ("6".equals(choice)) {
@@ -128,9 +141,11 @@ public class FileManagementMenu {
 
     private void printMenu() {
         output.println("\n===== FILE MANAGEMENT =====");
-        output.println("1. Export Events to CSV");
-        output.println("2. Export Bookings to CSV");
-        output.println("3. Import Events from CSV");
+        if (administrator) {
+            output.println("1. Export Events to CSV");
+            output.println("2. Export Bookings to CSV");
+            output.println("3. Import Events from CSV");
+        }
         output.println("4. Generate Booking Ticket");
         output.println("5. View Generated Ticket");
         output.println("6. Back to Main Menu");

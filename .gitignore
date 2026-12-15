@@ -15,3 +15,5 @@
 # Generated exports and tickets may contain customer data
 /VIBE/data/exports/
 /VIBE/data/tickets/
+/VIBE/data/imports/
+/VIBE/src/SecurePhase7AppRunner.java

@@ -21,6 +21,10 @@ public class CsvExportServiceTest {
                     () -> testFileWriting(root));
             runTest("Empty records produce headers only", failures,
                     () -> testEmptyRecords(root));
+            runTest("Booking seat aggregation beyond SQL concat limits",
+                    failures, CsvExportServiceTest::testLargeBookingSeats);
+            runTest("Populated booking export includes booking ID 11",
+                    failures, () -> testPopulatedBookingExport(root));
             runTest("Invalid output paths report IOException", failures,
                     () -> testInvalidPath(root));
         } finally {
@@ -81,6 +85,48 @@ public class CsvExportServiceTest {
                 "An empty export should contain only its CSV header.");
     }
 
+    private static void testLargeBookingSeats() {
+        CsvExportService.BookingCsvRow booking =
+                new CsvExportService.BookingCsvRow(
+                        1, "VIBE-LARGE", "8", "395.00", "PENDING");
+        for (int seat = 1; seat <= 395; seat++) {
+            booking.addSeat("A" + seat);
+        }
+
+        List<String> fields = booking.toFields();
+        assertEquals(395, 1 + countOccurrences(fields.get(2), ";"),
+                "Seat aggregation did not retain every seat.");
+        assertEquals("VIBE-LARGE", fields.get(0),
+                "Seats should remain in one booking record.");
+    }
+
+    private static void testPopulatedBookingExport(Path root)
+            throws IOException {
+        CsvExportService.BookingCsvRow booking =
+                new CsvExportService.BookingCsvRow(
+                        11, "VIBE-LOCAL-11", "42", "225.50", "CONFIRMED");
+        booking.addSeat("A1");
+        booking.addSeat("A2");
+        Path output = root.resolve("populated-bookings.csv");
+
+        CsvExportService.writeCsv(output,
+                Arrays.asList("booking_reference", "event_id", "booked_seats",
+                        "total_amount", "booking_status"),
+                Collections.singletonList(CsvExportService.formatCsvRow(
+                        booking.toFields())));
+
+        assertEquals(11, booking.bookingId,
+                "The local booking fixture did not use booking ID 11.");
+        assertEquals("\"booking_reference\",\"event_id\",\"booked_seats\","
+                        + "\"total_amount\",\"booking_status\""
+                        + System.lineSeparator()
+                        + "\"VIBE-LOCAL-11\",\"42\",\"A1;A2\","
+                        + "\"225.50\",\"CONFIRMED\""
+                        + System.lineSeparator(),
+                FileHandlingService.readText(output.toString()),
+                "Populated booking data was not exported correctly.");
+    }
+
     private static void testInvalidPath(Path root) throws IOException {
         Path regularFile = root.resolve("not-a-directory");
         Files.write(regularFile, new byte[] {1});
@@ -121,6 +167,16 @@ public class CsvExportServiceTest {
             throw new AssertionError(
                     message + " Expected: " + expected + ", actual: " + actual);
         }
+    }
+
+    private static int countOccurrences(String text, String value) {
+        int count = 0;
+        int offset = 0;
+        while ((offset = text.indexOf(value, offset)) >= 0) {
+            count++;
+            offset += value.length();
+        }
+        return count;
     }
 
     private static void deleteTree(Path root) throws IOException {

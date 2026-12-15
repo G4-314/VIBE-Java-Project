@@ -51,7 +51,10 @@ public class SeatManagement {
         }
     }
 
+
 public static void showSeatLayout(int eventId) {
+
+    String[][] layout = new String[3][4];
 
     String sql = "SELECT row_label, seat_number, seat_status "
                + "FROM seats WHERE event_id = ? "
@@ -64,11 +67,6 @@ public static void showSeatLayout(int eventId) {
 
         try (ResultSet rs = ps.executeQuery()) {
 
-            System.out.println("\n========== SCREEN ==========");
-            System.out.println("       EVENT " + eventId);
-            System.out.println("----------------------------");
-
-            String previousRow = "";
             boolean found = false;
 
             while (rs.next()) {
@@ -78,29 +76,52 @@ public static void showSeatLayout(int eventId) {
                 int number = rs.getInt("seat_number");
                 String status = rs.getString("seat_status");
 
-                if (!row.equals(previousRow)) {
-                    System.out.println();
-                    System.out.print("Row " + row + ": ");
-                    previousRow = row;
-                }
+                int rowIndex = row.charAt(0) - 'A';
+                int colIndex = number - 1;
 
-                if (status.equals("AVAILABLE")) {
-                    System.out.print("[ " + row + number + " ] ");
-                } else {
-                    System.out.print("[ XX ] ");
+                if (rowIndex >= 0 && rowIndex < 3 &&
+                    colIndex >= 0 && colIndex < 4) {
+
+                    if (status.equals("AVAILABLE")) {
+                        layout[rowIndex][colIndex] = row + number;
+                    } else {
+                        layout[rowIndex][colIndex] = "XX";
+                    }
                 }
             }
 
             if (!found) {
-                System.out.println("No seats found for this event.");
+                System.out.println("No seats found.");
+                return;
             }
 
-            System.out.println("\n\n[Seat] = Available");
-            System.out.println("[XX]   = Booked");
+            System.out.println("\n========== SCREEN ==========");
+            System.out.println("       EVENT " + eventId);
+            System.out.println("----------------------------");
+
+            for (int i = 0; i < 3; i++) {
+                System.out.print("Row " + (char)('A' + i) + ": ");
+
+                for (int j = 0; j < 4; j++) {
+
+                    if (layout[i][j] == null) {
+                        System.out.print("[ -- ] ");
+                    } else {
+                        System.out.print("[ " + layout[i][j] + " ] ");
+                    }
+                }
+
+                System.out.println();
+            }
+
+            System.out.println("\n[ -- ] = Empty");
+            System.out.println("[ XX ] = Booked");
+            System.out.println("[ A1 ] = Available");
         }
 
     } catch (SQLException e) {
-        System.out.println("Error displaying seat layout: " + e.getMessage());
+        System.out.println("Error displaying seat layout: "
+                           + e.getMessage());
     }
 }
 

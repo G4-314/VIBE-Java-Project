@@ -4,6 +4,29 @@ import java.util.stream.*;
 
 public class Member2StreamAPI {
 
+    public static void filterByMaximumPrice(
+            ArrayList<Member2Event> events, double maximumPrice) {
+
+        if (events.isEmpty()) {
+            System.out.println("No events available.");
+            return;
+        }
+
+        long count = events.stream()
+            .filter(event -> event.getPrice() <= maximumPrice)
+            .count();
+
+        System.out.println("\nEvents with ticket price up to Rs. "
+            + maximumPrice + ":");
+
+        events.stream()
+            .filter(event -> event.getPrice() <= maximumPrice)
+            .map(Member2Event::getEventName)
+            .forEach(System.out::println);
+
+        System.out.println("Matching Events: " + count);
+    }
+
     public static void main(String[] args) {
 
         ArrayList<Member2Event> events = new ArrayList<>();

@@ -14,6 +14,32 @@ public class Member2Functional {
         System.out.println(event);
     }
 
+    public static void displayEvents(ArrayList<Member2Event> events) {
+
+        if (events.isEmpty()) {
+            System.out.println("No events available.");
+            return;
+        }
+
+        ArrayList<String> eventNames = new ArrayList<>();
+
+        for (Member2Event event : events) {
+            eventNames.add(event.getEventName());
+        }
+
+        EventBooking display = eventName -> System.out.println(eventName);
+
+        System.out.println("\nUsing Lambda:");
+
+        for (String eventName : eventNames) {
+            display.bookEvent(eventName);
+        }
+
+        System.out.println("\nUsing Method Reference:");
+
+        eventNames.forEach(Member2Functional::displayEvent);
+    }
+
     public static void main(String[] args) {
 
         // Lambda Expression

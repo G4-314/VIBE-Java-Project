@@ -3,6 +3,39 @@ import java.util.*;
 
 public class Member2Iterator {
 
+    public static void displayForward(ArrayList<Member2Event> events) {
+
+        if (events.isEmpty()) {
+            System.out.println("No events available.");
+            return;
+        }
+
+        System.out.println("Using Iterator:");
+
+        Iterator<Member2Event> itr = events.iterator();
+
+        while (itr.hasNext()) {
+            System.out.println(itr.next());
+        }
+    }
+
+    public static void displayReverse(ArrayList<Member2Event> events) {
+
+        if (events.isEmpty()) {
+            System.out.println("No events available.");
+            return;
+        }
+
+        System.out.println("Using ListIterator (Reverse):");
+
+        ListIterator<Member2Event> listItr =
+            events.listIterator(events.size());
+
+        while (listItr.hasPrevious()) {
+            System.out.println(listItr.previous());
+        }
+    }
+
     public static void main(String[] args) {
 
         ArrayList<String> events = new ArrayList<>();

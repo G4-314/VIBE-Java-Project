@@ -83,4 +83,18 @@ public class Reports {
             System.out.println("Error: " + e.getMessage());
         }
     }
+
+    // Collections and Stream API Report
+    public void collectionsReport() {
+
+        try {
+            Member2EventManager manager =
+                Member2EventManager.loadFromDatabase();
+
+            Member2Reports.generateReports(manager.getEvents());
+
+        } catch (SQLException e) {
+            System.out.println("Error: " + e.getMessage());
+        }
+    }
 }

@@ -69,6 +69,7 @@ public class App {
                     System.out.println("3. Search Event");
                     System.out.println("4. Deactivate Event");
                     System.out.println("5. Back to Main Menu");
+                    System.out.println("6. Collections-based Event Operations");
                     System.out.print("Enter your choice: ");
 
                     try {
@@ -107,6 +108,10 @@ public class App {
                             System.out.println("Returning to main menu...");
                             break;
 
+                        case 6:
+                            showCollectionsEventOperations(sc);
+                            break;
+
                         default:
                             System.out.println("Invalid choice!");
                     }
@@ -136,6 +141,7 @@ public class App {
                     System.out.println("2. Event Seat Report");
                     System.out.println("3. Category Report");
                     System.out.println("4. Back to Main Menu");
+                    System.out.println("5. Collections and Stream API Report");
                     System.out.print("Enter your choice: ");
 
                     try {
@@ -162,6 +168,10 @@ public class App {
                             System.out.println("Returning to main menu...");
                             break;
 
+                        case 5:
+                            reports.collectionsReport();
+                            break;
+
                         default:
                             System.out.println("Invalid choice!");
                     }
@@ -184,6 +194,109 @@ public class App {
     } while (choice != 7);
 
     sc.close();
+}
+private static void showCollectionsEventOperations(Scanner sc) {
+
+    Member2EventManager manager;
+
+    try {
+        manager = Member2EventManager.loadFromDatabase();
+    } catch (SQLException e) {
+        System.out.println("Unable to load events: " + e.getMessage());
+        return;
+    }
+
+    int collectionChoice;
+
+    do {
+        System.out.println("\n========== COLLECTIONS EVENT OPERATIONS ==========");
+        System.out.println("1. Display all events");
+        System.out.println("2. Search event by ID");
+        System.out.println("3. Sort events by name");
+        System.out.println("4. Sort events by ticket price");
+        System.out.println("5. Sort events by available seats");
+        System.out.println("6. Back to Event Management");
+        System.out.println("7. Forward traversal using Iterator");
+        System.out.println("8. Reverse traversal using ListIterator");
+        System.out.println("9. Display events using Lambda and Method Reference");
+        System.out.println("10. Filter events using Stream API");
+        System.out.print("Enter your choice: ");
+
+        try {
+            collectionChoice = Integer.parseInt(sc.nextLine());
+        } catch (NumberFormatException e) {
+            collectionChoice = 0;
+        }
+
+        switch (collectionChoice) {
+
+            case 1:
+                manager.displayEvents();
+                break;
+
+            case 2:
+                System.out.print("Enter event ID: ");
+
+                try {
+                    int eventId = Integer.parseInt(sc.nextLine());
+                    manager.searchEvent(eventId);
+                } catch (NumberFormatException e) {
+                    System.out.println("Invalid event ID!");
+                }
+                break;
+
+            case 3:
+                manager.sortByName();
+                break;
+
+            case 4:
+                manager.sortByPrice();
+                break;
+
+            case 5:
+                manager.sortBySeats();
+                break;
+
+            case 6:
+                System.out.println("Returning to Event Management...");
+                break;
+
+            case 7:
+                Member2Iterator.displayForward(manager.getEvents());
+                break;
+
+            case 8:
+                Member2Iterator.displayReverse(manager.getEvents());
+                break;
+
+            case 9:
+                Member2Functional.displayEvents(manager.getEvents());
+                break;
+
+            case 10:
+                System.out.print("Enter maximum ticket price: ");
+
+                try {
+                    double maximumPrice =
+                        Double.parseDouble(sc.nextLine());
+
+                    if (maximumPrice < 0) {
+                        System.out.println(
+                            "Maximum ticket price cannot be negative!");
+                    } else {
+                        Member2StreamAPI.filterByMaximumPrice(
+                            manager.getEvents(), maximumPrice);
+                    }
+                } catch (NumberFormatException e) {
+                    System.out.println("Invalid maximum ticket price!");
+                }
+                break;
+
+            default:
+                System.out.println("Invalid choice!");
+        }
+
+    } while (collectionChoice != 6);
 }
 private static Admin authenticateAdmin(Scanner sc) {
 
